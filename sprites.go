@@ -4,6 +4,7 @@ import (
 	"embed"
 	"fmt"
 	"image"
+	"io/fs"
 	"path/filepath"
 
 	"github.com/goccy/go-yaml"
@@ -141,22 +142,27 @@ func openAndDecodeMany(in embed.FS, paths ...string) ([]image.Image, error) {
 	return r, nil
 }
 
+type YamlDataStruct struct {
+	Spritepacks []struct {
+		Name      string
+		Sequences []struct {
+			Name  string
+			Paths []string
+			Glob  string
+		}
+	}
+}
+
 // Like [CreateSpritePacksFromYaml] but you can set a function that is applied
 // to every image before assignment.
 // Simply uses [CreateImageSequenceFromImagesWithApply].
 func CreateSpritePacksFromYamlWithImageApply(
-	yamlBytes []byte, fs embed.FS,
+	yamlBytes []byte, efs embed.FS,
 	f func(image *ebiten.Image) *ebiten.Image,
 ) (map[string]SpritePack, error) {
-	var data struct {
-		Spritepacks []struct {
-			Name      string
-			Sequences []struct {
-				Name  string
-				Paths []string
-			}
-		}
-	}
+
+	var data YamlDataStruct
+
 	err := yaml.Unmarshal(yamlBytes, &data)
 	if err != nil {
 		return nil, err
@@ -166,7 +172,21 @@ func CreateSpritePacksFromYamlWithImageApply(
 	for _, spritepack := range data.Spritepacks {
 		finalSequences := make([]ImageSequence, len(spritepack.Sequences))
 		for i, sequence := range spritepack.Sequences {
-			images, err := openAndDecodeMany(fs, sequence.Paths...)
+			paths := sequence.Paths
+			if len(paths) == 0 {
+				if sequence.Glob == "" {
+					continue
+				}
+				paths, err = fs.Glob(efs, sequence.Glob)
+				if err != nil {
+					return nil, err
+				}
+			}
+			if len(paths) == 0 {
+				continue
+			}
+
+			images, err := openAndDecodeMany(efs, paths...)
 			if err != nil {
 				return nil, err
 			}
@@ -187,7 +207,8 @@ func CreateSpritePacksFromYamlWithImageApply(
 // ImageSequences containing frames from files in an [embed.FS],
 // based on YAML data. If you want to modify the image before assignment you
 // can use [CreateSpritePacksFromYamlWithImageApply].
-// The YAML requires a specific structure, example of which:
+// The YAML requires a specific structure to abide to [YamlDataStruct] where
+// paths to frames are either a list or a glob pattern, example of which:
 //
 //	spritepacks:
 //	- name: card bases
@@ -202,6 +223,9 @@ func CreateSpritePacksFromYamlWithImageApply(
 //	        - "Graphics/CardsBase/card_front_base_blue.png"
 //	        - "Graphics/CardsBase/card_front_base_orange.png"
 //	- name: card patterns
+//	  sequences:
+//		- name: shapes
+//		  glob: "Graphics/Shapes/*.png"
 //	...
 func CreateSpritePacksFromYaml(
 	yamlBytes []byte, fs embed.FS) (map[string]SpritePack, error) {

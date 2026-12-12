@@ -28,8 +28,8 @@ type Gobject interface {
 	SetDrawOptions(*ebiten.DrawImageOptions)
 	SetDrawOffsets(float64, float64)
 	SetImageSequence(string) error
-	NextFrame()
-	SetFrame(int)
+	NextFrame() int
+	SetFrame(int) int
 
 	//Custom scripts
 
@@ -133,10 +133,11 @@ func (o *BaseGobject) SetSpritePack(sp SpritePack) {
 	o.sprites = sp
 }
 
-// Sets the frame to `i % len(frames)`
-func (o *BaseGobject) SetFrame(i int) {
-	o.sprites.frameIndex =
-		i % len(o.sprites.sequences[o.sprites.currentSequenceKey].Frames)
+// Sets the frame to `i % len(frames)`, returns the new index
+func (o *BaseGobject) SetFrame(i int) int {
+	new := i % len(o.sprites.sequences[o.sprites.currentSequenceKey].Frames)
+	o.sprites.frameIndex = new
+	return new
 }
 
 // Sets Image Sequence under name, returns error if the name key is not present.
@@ -152,9 +153,9 @@ func (o *BaseGobject) SetImageSequence(name string) error {
 	return nil
 }
 
-// Increments frame by one. Wraps back to 0 if out of range.
-func (o *BaseGobject) NextFrame() {
-	o.SetFrame(o.sprites.frameIndex + 1)
+// Increments frame by one. Wraps back to 0 if out of range , returns the new index
+func (o *BaseGobject) NextFrame() int {
+	return o.SetFrame(o.sprites.frameIndex + 1)
 }
 
 func (o *BaseGobject) IsVisible() bool {

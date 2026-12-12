@@ -12,3 +12,4 @@
 - [ ] Add tilemap support
 - [x] Use linked lists for free layers gobjects
 - [x] OnAddFunc, OnDeleteFunc for Gobjects?
+- [ ] Using go suite for example testing
