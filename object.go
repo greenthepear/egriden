@@ -20,6 +20,8 @@ type Gobject interface {
 	ScreenPos(Layer) imggg.Point[float64]
 	setScreenPos(float64, float64)
 
+	DeleteSelf(Layer)
+
 	//Sprite stuff
 
 	IsVisible() bool
@@ -217,6 +219,18 @@ func (o BaseGobject) gobjectElement() *list.Element {
 
 func (o *BaseGobject) setGobjectElement(e *list.Element) {
 	o.gobjectElem = e
+}
+
+func (o *BaseGobject) DeleteSelf(l Layer) {
+	switch lt := l.(type) {
+	case *GridLayer:
+		lt.DeleteAt(o.gridPos.XY())
+	case *FreeLayer:
+		lt.DeleteGobject(o)
+	default:
+		panic(fmt.Errorf("unknown layer type: %#v", lt))
+	}
+	return
 }
 
 // Makes a copy of the Gobject.
